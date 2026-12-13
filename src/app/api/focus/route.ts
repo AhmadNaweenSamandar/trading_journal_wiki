@@ -1,6 +1,6 @@
 import { NextResponse } from "next/server";
 
-import { getFocuses, saveFocuses } from "@/lib/db";
+import { getFocuses, updateFocuses } from "@/lib/db";
 import type { Focus } from "@/lib/types";
 
 export async function GET() {
@@ -30,8 +30,13 @@ export async function POST(request: Request) {
   };
 
   // One change per week: a new pick replaces the previous one.
-  const existing = (await getFocuses()).filter((f) => f.weekStart !== weekStart);
-  await saveFocuses([...existing, focus]);
+  const outcome = await updateFocuses((focuses) => ({
+    ok: true,
+    value: [...focuses.filter((item) => item.weekStart !== weekStart), focus],
+  }));
+  if (!outcome.ok) {
+    return NextResponse.json(outcome.body, { status: outcome.status });
+  }
 
   return NextResponse.json(focus, { status: 201 });
 }
@@ -42,7 +47,12 @@ export async function DELETE(request: Request) {
   if (!week) {
     return NextResponse.json({ error: "week is required" }, { status: 400 });
   }
-  const remaining = (await getFocuses()).filter((f) => f.weekStart !== week);
-  await saveFocuses(remaining);
+  const outcome = await updateFocuses((focuses) => ({
+    ok: true,
+    value: focuses.filter((item) => item.weekStart !== week),
+  }));
+  if (!outcome.ok) {
+    return NextResponse.json(outcome.body, { status: outcome.status });
+  }
   return NextResponse.json({ ok: true });
 }

@@ -888,7 +888,11 @@ export default async function ReviewPage({
           title="This week's notes"
           description="Your summary after sitting with the numbers. Next week's review opens with this as last week's key summary."
         >
-          <WeekNoteEditor weekStart={current.key} initial={thisWeekNote?.body ?? ""} />
+          <WeekNoteEditor
+            key={`${current.key}:${thisWeekNote?.updatedAt ?? "new"}`}
+            weekStart={current.key}
+            initial={thisWeekNote?.body ?? ""}
+          />
         </Panel>
       </div>
     </>

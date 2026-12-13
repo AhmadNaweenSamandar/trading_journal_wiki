@@ -11,3 +11,13 @@ tsconfig.tsbuildinfo
 
 # Your journal data stays on this machine only.
 /data
+
+# Local Ollama installs and model weights.
+/.ollama/
+/ollama/
+/ollama
+/Ollama.app/
+/Ollama*.zip
+/models/blobs/
+/models/manifests/
+*.gguf

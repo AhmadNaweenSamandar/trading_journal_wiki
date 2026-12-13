@@ -1,14 +1,15 @@
 {
-  "name": "trading-journal-wiki",
+  "name": "trading-journal-wiki-second-5000-attempt",
   "version": "1.0.0",
   "private": true,
-  "description": "A local-first personal wiki to organize and analyze trading notes.",
+  "description": "Trading journal attempt (trading-journal-wiki-second-5000-attempt). Runs on port 3211.",
   "scripts": {
-    "dev": "next dev -p 3210",
+    "dev": "next dev -p 3211",
     "build": "next build",
-    "start": "next start -p 3210",
+    "start": "next start -p 3211",
     "lint": "next lint",
-    "typecheck": "tsc --noEmit"
+    "typecheck": "tsc --noEmit",
+    "test": "vitest run"
   },
   "dependencies": {
     "jszip": "^3.10.2",
@@ -23,6 +24,7 @@
     "@types/react": "^19.1.13",
     "@types/react-dom": "^19.1.9",
     "tailwindcss": "^4.1.13",
-    "typescript": "^5.9.2"
+    "typescript": "^5.9.2",
+    "vitest": "^4.1.12"
   }
 }

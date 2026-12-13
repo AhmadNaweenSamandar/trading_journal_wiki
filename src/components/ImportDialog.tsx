@@ -62,7 +62,7 @@ export function ImportDialog({
     setResult("");
     setFileName(file.name);
     try {
-      const detected = detectSheet(await file.arrayBuffer(), file.name);
+      const detected = await detectSheet(await file.arrayBuffer(), file.name);
       if (!detected) {
         setError(
           "Could not find a trade table in that file. The importer looks for a header row with at least two columns that match the mechanical layer. Unmatched columns are skipped, not rejected.",
@@ -156,7 +156,7 @@ export function ImportDialog({
             Choose file
           </button>
           <button
-            onClick={downloadTemplate}
+            onClick={() => void downloadTemplate()}
             className="rounded-lg border border-sky-500/30 px-3 py-2 text-sm text-slate-400 hover:bg-sky-400/20 hover:text-sky-200"
           >
             Download template

@@ -1,6 +1,6 @@
 import { NextResponse } from "next/server";
 
-import { getBiometrics, saveBiometrics } from "@/lib/db";
+import { getBiometrics, updateBiometrics } from "@/lib/db";
 import { normalizeBiometrics } from "@/lib/health";
 import type { Biometrics } from "@/lib/types";
 
@@ -15,20 +15,26 @@ export async function POST(request: Request) {
     return NextResponse.json({ errors }, { status: 400 });
   }
 
-  const records = await getBiometrics();
   const now = new Date().toISOString();
-  const index = records.findIndex((record) => record.date === draft.date);
+  let record!: Biometrics;
+  let created = false;
+  const outcome = await updateBiometrics((records) => {
+    const index = records.findIndex((item) => item.date === draft.date);
+    created = index === -1;
+    record = {
+      ...draft,
+      id: draft.date,
+      createdAt: index === -1 ? now : records[index].createdAt,
+      updatedAt: now,
+    };
+    const next = records.slice();
+    if (index === -1) next.push(record);
+    else next[index] = record;
+    return { ok: true, value: next };
+  });
+  if (!outcome.ok) {
+    return NextResponse.json(outcome.body, { status: outcome.status });
+  }
 
-  const record: Biometrics = {
-    ...draft,
-    id: draft.date,
-    createdAt: index === -1 ? now : records[index].createdAt,
-    updatedAt: now,
-  };
-
-  if (index === -1) records.push(record);
-  else records[index] = record;
-
-  await saveBiometrics(records);
-  return NextResponse.json(record, { status: index === -1 ? 201 : 200 });
+  return NextResponse.json(record, { status: created ? 201 : 200 });
 }

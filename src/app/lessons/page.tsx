@@ -1,5 +1,6 @@
 import Link from "next/link";
 
+import { LessonSummary } from "@/components/LessonSummary";
 import { EmptyState, GradeBadge, Money, PageHeader, Panel } from "@/components/ui";
 import { getTrades } from "@/lib/db";
 import { rValue, stamp, tone } from "@/lib/format";
@@ -10,13 +11,14 @@ export const dynamic = "force-dynamic";
 export default async function LessonsPage() {
   const trades = await getTrades();
   const withLessons = sortChronologically(trades)
-    .filter((t) => t.lesson)
+    .filter((t) => t.lesson?.trim())
     .reverse();
 
   if (withLessons.length === 0) {
     return (
       <>
         <PageHeader title="Lessons" />
+        <LessonSummary lessons={[]} />
         <EmptyState
           title="No lessons captured yet"
           body="One sentence per trade. Not every trade has a lesson, and that is fine. Read twenty in a row and the themes jump out."
@@ -35,8 +37,10 @@ export default async function LessonsPage() {
     <>
       <PageHeader
         title="Lessons"
-        subtitle={`${withLessons.length} one-liners, newest first. These become gold during the weekly review.`}
+        subtitle={`${withLessons.length} one-liners, newest first.`}
       />
+
+      <LessonSummary lessons={withLessons.map((trade) => trade.lesson).reverse()} />
 
       <div className="grid gap-4 lg:grid-cols-3">
         <div className="lg:col-span-2">

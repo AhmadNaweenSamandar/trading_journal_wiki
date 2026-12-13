@@ -1,6 +1,6 @@
 import { NextResponse } from "next/server";
 
-import { getNotes, saveNotes } from "@/lib/db";
+import { getNotes, updateNotes } from "@/lib/db";
 import type { Note } from "@/lib/types";
 
 function slugify(value: string): string {
@@ -23,21 +23,26 @@ export async function POST(request: Request) {
     return NextResponse.json({ errors: ["Title is required."] }, { status: 400 });
   }
 
-  const notes = await getNotes();
-  let slug = slugify(raw.slug || title) || `note-${Date.now()}`;
-  if (notes.some((n) => n.slug === slug)) slug = `${slug}-${Date.now().toString(36)}`;
+  let created!: Note;
+  const outcome = await updateNotes((notes) => {
+    let slug = slugify(raw.slug || title) || `note-${Date.now()}`;
+    if (notes.some((note) => note.slug === slug)) slug = `${slug}-${Date.now().toString(36)}`;
 
-  const note: Note = {
-    slug,
-    title,
-    category: (raw.category ?? "Notes").trim() || "Notes",
-    summary: (raw.summary ?? "").trim(),
-    body: raw.body ?? "",
-    tags: Array.isArray(raw.tags) ? raw.tags.filter(Boolean) : [],
-    updatedAt: new Date().toISOString(),
-    pinned: Boolean(raw.pinned),
-  };
+    created = {
+      slug,
+      title,
+      category: (raw.category ?? "Notes").trim() || "Notes",
+      summary: (raw.summary ?? "").trim(),
+      body: raw.body ?? "",
+      tags: Array.isArray(raw.tags) ? raw.tags.filter(Boolean) : [],
+      updatedAt: new Date().toISOString(),
+      pinned: Boolean(raw.pinned),
+    };
+    return { ok: true, value: [...notes, created] };
+  });
+  if (!outcome.ok) {
+    return NextResponse.json(outcome.body, { status: outcome.status });
+  }
 
-  await saveNotes([...notes, note]);
-  return NextResponse.json(note, { status: 201 });
+  return NextResponse.json(created, { status: 201 });
 }

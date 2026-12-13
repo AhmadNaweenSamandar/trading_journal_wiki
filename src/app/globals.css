@@ -123,6 +123,85 @@ aside {
   animation: fade-in 0.35s ease both;
 }
 
+@property --ai-summary-angle {
+  syntax: "<angle>";
+  inherits: false;
+  initial-value: 0deg;
+}
+
+.ai-summary-card {
+  --ai-summary-glow: #38bdf8;
+  --ai-summary-trail: #a78bfa;
+  --ai-summary-tip: #e0f2fe;
+  position: relative;
+  isolation: isolate;
+  /* The loading card and the result occupy the same spot. */
+  animation: none;
+}
+
+html[data-theme="light"] .ai-summary-card {
+  --ai-summary-glow: #0284c7;
+  --ai-summary-trail: #7c3aed;
+  --ai-summary-tip: #2563eb;
+}
+
+@supports (mask-composite: exclude) {
+  .ai-summary-card--loading::before,
+  .ai-summary-card--ready::before {
+    content: "";
+    position: absolute;
+    inset: -1px;
+    z-index: 1;
+    pointer-events: none;
+    padding: 2px;
+    border-radius: inherit;
+    background: conic-gradient(
+      from var(--ai-summary-angle),
+      transparent 0deg 256deg,
+      var(--ai-summary-trail) 300deg,
+      var(--ai-summary-glow) 324deg,
+      var(--ai-summary-tip) 339deg,
+      transparent 356deg
+    );
+    mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
+    mask-composite: exclude;
+    animation: ai-summary-orbit 3.6s linear infinite;
+  }
+
+  .ai-summary-card--ready::before {
+    opacity: 0.75;
+  }
+}
+
+@keyframes ai-summary-orbit {
+  from { --ai-summary-angle: 0deg; }
+  to { --ai-summary-angle: 360deg; }
+}
+
+.ai-summary-badge {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  gap: 0.3rem;
+  border: 1px solid var(--app-line);
+  border-radius: 999px;
+  background-color: var(--app-chip);
+  padding: 0.2rem 0.55rem;
+  color: #bae6fd;
+  font-size: 0.6875rem;
+  font-weight: 600;
+  letter-spacing: 0.02em;
+  white-space: nowrap;
+}
+
+html[data-theme="light"] .ai-summary-badge {
+  color: #075985;
+}
+
+.ai-summary-word {
+  animation: fade-in 0.65s ease-out both;
+}
+
 a,
 button {
   transition:
