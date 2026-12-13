@@ -3,6 +3,7 @@ import { notFound } from "next/navigation";
 
 import { DeleteTradeButton } from "@/components/DeleteTradeButton";
 import { RiskMeter } from "@/components/TradeForm";
+import { TradeSummary } from "@/components/TradeSummary";
 import {
   DirectionBadge,
   GradeBadge,
@@ -79,6 +80,8 @@ export default async function TradeDetailPage({
           </div>
         }
       />
+
+      <TradeSummary trade={trade} />
 
       <div className="grid grid-cols-2 gap-3 lg:grid-cols-3 xl:grid-cols-6">
         <StatCard label="Net P&L" value={currency(pnl)} valueClass={tone(pnl)} />
