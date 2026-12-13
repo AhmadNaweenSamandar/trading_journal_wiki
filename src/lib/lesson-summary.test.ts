@@ -1,4 +1,5 @@
-import { mkdtemp, rm } from "node:fs/promises";
+import { createHash } from "node:crypto";
+import { mkdtemp, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import path from "node:path";
 
@@ -23,11 +24,17 @@ function reply(bullets: string[]) {
   return Response.json({ message: { content: JSON.stringify({ bullets }) } });
 }
 
+function paragraphReply(text: string) {
+  return Response.json({ done_reason: "stop", message: { content: text } });
+}
+
 function mockModel() {
   const fetcher = vi.fn(async (_url: string, init: RequestInit) => {
     const request = JSON.parse(String(init.body));
     const source = JSON.parse(request.messages[1].content);
-    return reply([typeof source === "string" ? `Extracted: ${source}` : "Combined takeaways"]);
+    return request.format
+      ? reply([typeof source === "string" ? `Extracted: ${source}` : "Combined takeaways"])
+      : paragraphReply("The lessons emphasize waiting for confirmation.");
   });
   vi.stubGlobal("fetch", fetcher);
   return fetcher;
@@ -40,19 +47,22 @@ function sources(fetcher: ReturnType<typeof mockModel>) {
 describe("summarizeLessons", () => {
   it("does not start Ollama for blank lessons", async () => {
     const fetcher = mockModel();
-    expect(await summarizeLessons(["", "  "])).toEqual([]);
+    expect(await summarizeLessons(["", "  "])).toBeNull();
     expect(fetcher).not.toHaveBeenCalled();
   });
 
-  it("reads each lesson separately, folds at most five groups, and returns one final list", async () => {
+  it("reads each lesson separately, folds at most five groups, and returns one final paragraph", async () => {
     const fetcher = mockModel();
     const lessons = Array.from({ length: 11 }, (_, i) => `Lesson ${i + 1}`);
-    expect(await summarizeLessons(lessons)).toEqual(["Combined takeaways"]);
+    expect(await summarizeLessons(lessons)).toBe("The lessons emphasize waiting for confirmation.");
     const inputs = sources(fetcher);
     expect(inputs.slice(0, 11)).toEqual(lessons);
     expect(inputs.slice(11).map((batch) => batch.length)).toEqual([5, 5, 3]);
     expect(fetcher.mock.calls.every(([url]) => url === "http://127.0.0.1:11434/api/chat")).toBe(true);
     expect(JSON.parse(String(fetcher.mock.calls[0][1].body)).model).toBe("gemma3:4b");
+    const finalRequest = JSON.parse(String(fetcher.mock.calls.at(-1)?.[1].body));
+    expect(finalRequest.format).toBeUndefined();
+    expect(finalRequest.messages[0].content).toContain("one cohesive plain-text paragraph");
   });
 
   it("shares simultaneous requests and only extracts new or edited lessons", async () => {
@@ -76,7 +86,33 @@ describe("summarizeLessons", () => {
     await expect(summarizeLessons(["First", "Second"])).rejects.toThrow("Ollama");
 
     fetcher.mockClear();
-    await expect(summarizeLessons(["First", "Second"])).resolves.toEqual(["Combined takeaways"]);
+    await expect(summarizeLessons(["First", "Second"])).resolves.toBe("The lessons emphasize waiting for confirmation.");
     expect(sources(fetcher)).toEqual(["Second", [["First takeaway"], ["Extracted: Second"]]]);
+  });
+
+  it("reuses takeaways from an old bullet cache and replaces its final output", async () => {
+    const fetcher = mockModel();
+    const lessons = ["First"];
+    const hash = (value: string) => createHash("sha256").update(value).digest("hex");
+    await writeFile(path.join(dir, "lesson-summary.json"), JSON.stringify({
+      version: "gemma3:4b:1",
+      notes: { [hash("First")]: ["Existing takeaway"] },
+      summary: { key: hash(JSON.stringify(lessons)), bullets: ["Old bullet summary"] },
+    }));
+
+    await expect(summarizeLessons(lessons)).resolves.toBe("The lessons emphasize waiting for confirmation.");
+    expect(sources(fetcher)).toEqual([[["Existing takeaway"]]]);
+    await summarizeLessons(lessons);
+    expect(fetcher).toHaveBeenCalledTimes(1);
+  });
+
+  it("retries a bullet reply and renders wrapped prose as one paragraph", async () => {
+    const fetcher = mockModel();
+    fetcher
+      .mockResolvedValueOnce(reply(["Existing takeaway"]))
+      .mockResolvedValueOnce(paragraphReply("- Unwanted list"))
+      .mockResolvedValueOnce(paragraphReply("Wait for confirmation.\nKeep risk on plan."));
+    await expect(summarizeLessons(["First"])).resolves.toBe("Wait for confirmation. Keep risk on plan.");
+    expect(fetcher).toHaveBeenCalledTimes(3);
   });
 });

@@ -2,7 +2,7 @@ import type { ReactNode } from "react";
 
 import { Panel } from "@/components/ui";
 
-export const AI_REVEAL_SPREAD_MS = 1550;
+const AI_REVEAL_SPREAD_MS = 1550;
 
 export function AiSummaryPanel({
   title,
@@ -36,22 +36,14 @@ export function AiSummaryPanel({
 }
 
 /** Reveal the completed text without changing its layout or requiring client JavaScript. */
-export function AiRevealText({
-  text,
-  startMs = 0,
-  spreadMs = AI_REVEAL_SPREAD_MS,
-}: {
-  text: string;
-  startMs?: number;
-  spreadMs?: number;
-}) {
+export function AiRevealText({ text }: { text: string }) {
   const words = text.match(/\S+\s*/g) ?? [];
-  const step = Math.min(85, spreadMs / Math.max(1, words.length - 1));
+  const step = Math.min(85, AI_REVEAL_SPREAD_MS / Math.max(1, words.length - 1));
   return words.map((word, index) => (
     <span
       key={index}
       className="ai-summary-word"
-      style={{ animationDelay: `${Math.round(startMs + step * index)}ms` }}
+      style={{ animationDelay: `${Math.round(step * index)}ms` }}
     >
       {word}
     </span>

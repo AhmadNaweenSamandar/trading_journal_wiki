@@ -1,6 +1,6 @@
 import { Suspense } from "react";
 
-import { AI_REVEAL_SPREAD_MS, AiRevealText, AiSummaryPanel } from "@/components/AiSummaryEffects";
+import { AiRevealText, AiSummaryPanel } from "@/components/AiSummaryEffects";
 import { summarizeLessons } from "@/lib/lesson-summary";
 
 const heading = {
@@ -25,15 +25,15 @@ export function LessonSummary({ lessons }: { lessons: string[] }) {
         </AiSummaryPanel>
       }
     >
-      <SummaryBullets lessons={lessons} />
+      <SummaryParagraph lessons={lessons} />
     </Suspense>
   );
 }
 
-async function SummaryBullets({ lessons }: { lessons: string[] }) {
-  let bullets: string[];
+async function SummaryParagraph({ lessons }: { lessons: string[] }) {
+  let paragraph: string | null;
   try {
-    bullets = await summarizeLessons(lessons);
+    paragraph = await summarizeLessons(lessons);
   } catch {
     return (
       <AiSummaryPanel {...heading}>
@@ -43,16 +43,15 @@ async function SummaryBullets({ lessons }: { lessons: string[] }) {
       </AiSummaryPanel>
     );
   }
-  const step = AI_REVEAL_SPREAD_MS / Math.max(1, bullets.length);
   return (
-    <AiSummaryPanel {...heading} state="ready">
-      <ul className="list-disc space-y-2 pl-5 text-sm leading-relaxed text-slate-200">
-        {bullets.map((bullet, index) => (
-          <li key={index}>
-            <AiRevealText text={bullet} startMs={index * step} spreadMs={step} />
-          </li>
-        ))}
-      </ul>
+    <AiSummaryPanel {...heading} state={paragraph ? "ready" : "idle"}>
+      {paragraph ? (
+        <p className="text-sm leading-relaxed text-slate-200">
+          <AiRevealText text={paragraph} />
+        </p>
+      ) : (
+        <p className="text-sm text-slate-500">No lessons to summarize yet.</p>
+      )}
     </AiSummaryPanel>
   );
 }

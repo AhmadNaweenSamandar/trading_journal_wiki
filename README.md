@@ -10,8 +10,8 @@ Fresh copy of the journal with all data reset.
 Keep the Ollama app running with `gemma3:4b` installed (`ollama pull gemma3:4b`).
 Opening **Lessons** automatically summarizes the recorded lesson fields using
 Ollama on `127.0.0.1:11434`. The first run reads each lesson separately; it can
-take a while, but the original lessons remain visible. Only the finished bullet
-list is shown. The local cache (`data/lesson-summary.json` by default) lets the
+take a while, but the original lessons remain visible. Only the finished
+paragraph is shown. The local cache (`data/lesson-summary.json` by default) lets the
 app reuse takeaways for unchanged lessons after edits, additions, or deletions.
 
 Each trade detail page also combines its recorded mechanics with a short Gemma
