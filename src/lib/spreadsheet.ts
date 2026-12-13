@@ -1,4 +1,19 @@
-import * as XLSX from "xlsx";
+import type * as XLSX from "xlsx";
+
+type XlsxModule = typeof import("xlsx");
+
+/**
+ * SheetJS parses untrusted workbooks, so it is loaded only after a browser
+ * check. Server routes must not pull a spreadsheet into this process.
+ */
+export async function loadSpreadsheetLibrary(): Promise<XlsxModule> {
+  if (typeof window === "undefined") {
+    throw new Error(
+      "Spreadsheets stay in the browser. Workbook files are never parsed on the server.",
+    );
+  }
+  return import("xlsx");
+}
 
 import {
   computedR,
@@ -321,13 +336,13 @@ function scoreRow(row: unknown[]): {
   return { score: Object.keys(columns).length, columns, unmatched, ignored };
 }
 
-function readWorkbook(buffer: ArrayBuffer): XLSX.WorkBook {
+function readWorkbook(xlsx: XlsxModule, buffer: ArrayBuffer): XLSX.WorkBook {
   const bytes = new Uint8Array(buffer);
   try {
-    return XLSX.read(bytes, { type: "array", cellDates: true, raw: false });
+    return xlsx.read(bytes, { type: "array", cellDates: true, raw: false });
   } catch {
     const text = new TextDecoder("utf-8").decode(bytes);
-    return XLSX.read(text, { type: "string", cellDates: true, raw: false });
+    return xlsx.read(text, { type: "string", cellDates: true, raw: false });
   }
 }
 
@@ -339,14 +354,18 @@ function readWorkbook(buffer: ArrayBuffer): XLSX.WorkBook {
  * Unmatched columns are skipped, not rejected — a sheet only needs two
  * recognised mechanical headers to be treated as a trade table.
  */
-export function detectSheet(buffer: ArrayBuffer, _filename?: string): DetectedSheet | null {
-  const book = readWorkbook(buffer);
+export async function detectSheet(
+  buffer: ArrayBuffer,
+  _filename?: string,
+): Promise<DetectedSheet | null> {
+  const xlsx = await loadSpreadsheetLibrary();
+  const book = readWorkbook(xlsx, buffer);
   let best: (DetectedSheet & { score: number }) | null = null;
 
   for (const sheetName of book.SheetNames) {
     const sheet = book.Sheets[sheetName];
     if (!sheet) continue;
-    const matrix = XLSX.utils.sheet_to_json<unknown[]>(sheet, {
+    const matrix = xlsx.utils.sheet_to_json<unknown[]>(sheet, {
       header: 1,
       blankrows: false,
       defval: null,
@@ -597,6 +616,7 @@ export function isBlankImportRow(row: Partial<Record<MechanicalKey, unknown>>): 
 const ATTACHMENTS_DIR = "attachments";
 
 export async function exportTrades(trades: Trade[], settings: Settings): Promise<void> {
+  const XLSX = await loadSpreadsheetLibrary();
   const stamp = new Date().toISOString().slice(0, 10);
   const workbookName = `trades.xlsx`;
   const zipName = `trading-journal-${stamp}.zip`;
@@ -667,7 +687,7 @@ export async function exportTrades(trades: Trade[], settings: Settings): Promise
   }
 
   const sheet = XLSX.utils.json_to_sheet(rows);
-  attachPhotoHyperlinks(sheet, rows, linkTargets);
+  attachPhotoHyperlinks(XLSX, sheet, rows, linkTargets);
 
   const book = XLSX.utils.book_new();
   XLSX.utils.book_append_sheet(book, sheet, "Trades");
@@ -719,6 +739,7 @@ function extensionFromUrl(url: string, contentType: string | null): string {
 
 /** Wire Excel hyperlinks so a click opens the sibling attachments file. */
 function attachPhotoHyperlinks(
+  xlsx: XlsxModule,
   sheet: XLSX.WorkSheet,
   rows: Array<Record<string, string | number | null>>,
   links: Array<{ exit1m: string; exit15m: string }>,
@@ -732,13 +753,13 @@ function attachPhotoHyperlinks(
   links.forEach((link, index) => {
     const row = index + 1; // header is row 0
     if (col1m >= 0 && link.exit1m) {
-      const addr = XLSX.utils.encode_cell({ r: row, c: col1m });
+      const addr = xlsx.utils.encode_cell({ r: row, c: col1m });
       const cell = sheet[addr] ?? { t: "s", v: link.exit1m };
       cell.l = { Target: link.exit1m, Tooltip: "Open 1 minute exit chart" };
       sheet[addr] = cell;
     }
     if (col15m >= 0 && link.exit15m) {
-      const addr = XLSX.utils.encode_cell({ r: row, c: col15m });
+      const addr = xlsx.utils.encode_cell({ r: row, c: col15m });
       const cell = sheet[addr] ?? { t: "s", v: link.exit15m };
       cell.l = { Target: link.exit15m, Tooltip: "Open 15 minute exit chart" };
       sheet[addr] = cell;
@@ -762,7 +783,8 @@ function round2(value: number | null): number | null {
 }
 
 /** Blank sheet with the exact headers the importer understands. */
-export function downloadTemplate(): void {
+export async function downloadTemplate(): Promise<void> {
+  const XLSX = await loadSpreadsheetLibrary();
   const headers = [
     "Direction",
     "Coin",

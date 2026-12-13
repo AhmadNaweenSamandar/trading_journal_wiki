@@ -1,6 +1,6 @@
 import { NextResponse } from "next/server";
 
-import { getWeekNotes, saveWeekNotes } from "@/lib/db";
+import { getWeekNotes, updateWeekNotes } from "@/lib/db";
 import type { WeekNote } from "@/lib/types";
 
 export async function GET() {
@@ -16,13 +16,18 @@ export async function POST(request: Request) {
     return NextResponse.json({ errors: ["A valid week is required."] }, { status: 400 });
   }
 
-  const notes = await getWeekNotes();
   const next: WeekNote = {
     weekStart,
     body,
     updatedAt: new Date().toISOString(),
   };
-  await saveWeekNotes([...notes.filter((note) => note.weekStart !== weekStart), next]);
+  const outcome = await updateWeekNotes((notes) => ({
+    ok: true,
+    value: [...notes.filter((note) => note.weekStart !== weekStart), next],
+  }));
+  if (!outcome.ok) {
+    return NextResponse.json(outcome.body, { status: outcome.status });
+  }
   return NextResponse.json(next);
 }
 
@@ -32,7 +37,12 @@ export async function DELETE(request: Request) {
   if (!week) {
     return NextResponse.json({ error: "week is required" }, { status: 400 });
   }
-  const remaining = (await getWeekNotes()).filter((note) => note.weekStart !== week);
-  await saveWeekNotes(remaining);
+  const outcome = await updateWeekNotes((notes) => ({
+    ok: true,
+    value: notes.filter((note) => note.weekStart !== week),
+  }));
+  if (!outcome.ok) {
+    return NextResponse.json(outcome.body, { status: outcome.status });
+  }
   return NextResponse.json({ ok: true });
 }

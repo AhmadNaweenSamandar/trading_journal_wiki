@@ -1,6 +1,6 @@
 import { NextResponse } from "next/server";
 
-import { getPremarkets, savePremarkets } from "@/lib/db";
+import { getPremarkets, updatePremarkets } from "@/lib/db";
 import { normalizePremarket } from "@/lib/premarket";
 import type { Premarket } from "@/lib/types";
 
@@ -15,23 +15,27 @@ export async function POST(request: Request) {
     return NextResponse.json({ errors }, { status: 400 });
   }
 
-  const records = await getPremarkets();
-  if (records.some((record) => record.date === draft.date)) {
-    return NextResponse.json(
-      { errors: ["A plan for this date is already recorded."] },
-      { status: 409 },
-    );
+  const now = new Date().toISOString();
+  let record!: Premarket;
+  const outcome = await updatePremarkets((records) => {
+    if (records.some((item) => item.date === draft.date)) {
+      return {
+        ok: false,
+        status: 409,
+        body: { errors: ["A plan for this date is already recorded."] },
+      };
+    }
+    record = {
+      ...draft,
+      id: draft.date,
+      createdAt: now,
+      updatedAt: now,
+    };
+    return { ok: true, value: [...records, record] };
+  });
+  if (!outcome.ok) {
+    return NextResponse.json(outcome.body, { status: outcome.status });
   }
 
-  const now = new Date().toISOString();
-  const record: Premarket = {
-    ...draft,
-    id: draft.date,
-    createdAt: now,
-    updatedAt: now,
-  };
-
-  records.push(record);
-  await savePremarkets(records);
   return NextResponse.json(record, { status: 201 });
 }

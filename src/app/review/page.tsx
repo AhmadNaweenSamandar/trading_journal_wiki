@@ -2,6 +2,7 @@ import Link from "next/link";
 
 import { BarRow, Donut, Legend, Ring } from "@/components/circles";
 import { EmptyState, Meter, PageHeader, Panel } from "@/components/ui";
+import { WeekAssistant } from "@/components/WeekAssistant";
 import { WeekNoteEditor } from "@/components/WeekNoteEditor";
 import { getSettings, getTrades, getWeekNotes } from "@/lib/db";
 import {
@@ -115,6 +116,10 @@ export default async function ReviewPage({
   }));
   const sequence = intradaySequence(trades);
   const offPlanHours = offPlanByHour(trades);
+
+  const notedTrades = current.trades.filter((trade) =>
+    [trade.tradeReason, trade.exitReason, trade.lesson].some((line) => line?.trim()),
+  ).length;
 
   const lastWeek = shiftWeek(current.key, -7);
   const lastWeekNote = weekNotes.find((note) => note.weekStart === lastWeek) ?? null;
@@ -885,10 +890,27 @@ export default async function ReviewPage({
 
       <div className="mt-4">
         <Panel
+          title="Weekly notes assistant"
+          description="Summarizes this week's entry reasons, exit reasons, and lessons, then answers questions about that summary. The model runs on this machine through Ollama and does not see P&L."
+        >
+          <WeekAssistant
+            week={current.key}
+            hasNotes={notedTrades > 0}
+            hasWeekNote={Boolean(thisWeekNote?.body?.trim())}
+          />
+        </Panel>
+      </div>
+
+      <div className="mt-4">
+        <Panel
           title="This week's notes"
           description="Your summary after sitting with the numbers. Next week's review opens with this as last week's key summary."
         >
-          <WeekNoteEditor weekStart={current.key} initial={thisWeekNote?.body ?? ""} />
+          <WeekNoteEditor
+            key={`${current.key}:${thisWeekNote?.updatedAt ?? "new"}`}
+            weekStart={current.key}
+            initial={thisWeekNote?.body ?? ""}
+          />
         </Panel>
       </div>
     </>

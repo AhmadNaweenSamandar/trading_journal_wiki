@@ -1,13 +1,14 @@
 import { NextResponse } from "next/server";
 
-import { getSettings, getTrades, saveTrades } from "@/lib/db";
+import { getSettings, getTrades, updateTrades } from "@/lib/db";
+import type { Trade } from "@/lib/types";
 import { normalizeTrade } from "@/lib/validate";
 
 type Context = { params: Promise<{ id: string }> };
 
 export async function GET(_request: Request, { params }: Context) {
   const { id } = await params;
-  const trade = (await getTrades()).find((t) => t.id === id);
+  const trade = (await getTrades()).find((item) => item.id === id);
   if (!trade) return NextResponse.json({ error: "Not found" }, { status: 404 });
   return NextResponse.json(trade);
 }
@@ -20,30 +21,41 @@ export async function PUT(request: Request, { params }: Context) {
     return NextResponse.json({ errors }, { status: 400 });
   }
 
-  const trades = await getTrades();
-  const index = trades.findIndex((t) => t.id === id);
-  if (index === -1) return NextResponse.json({ error: "Not found" }, { status: 404 });
-
-  const updated = {
-    ...draft,
-    id,
-    seq: trades[index].seq,
-    createdAt: trades[index].createdAt,
-    updatedAt: new Date().toISOString(),
-  };
-  trades[index] = updated;
-  await saveTrades(trades);
+  let updated: Trade | null = null;
+  const outcome = await updateTrades((trades) => {
+    const index = trades.findIndex((item) => item.id === id);
+    if (index === -1) {
+      return { ok: false, status: 404, body: { error: "Not found" } };
+    }
+    updated = {
+      ...draft,
+      id,
+      seq: trades[index].seq,
+      createdAt: trades[index].createdAt,
+      updatedAt: new Date().toISOString(),
+    };
+    const next = trades.slice();
+    next[index] = updated;
+    return { ok: true, value: next };
+  });
+  if (!outcome.ok) {
+    return NextResponse.json(outcome.body, { status: outcome.status });
+  }
 
   return NextResponse.json(updated);
 }
 
 export async function DELETE(_request: Request, { params }: Context) {
   const { id } = await params;
-  const trades = await getTrades();
-  const remaining = trades.filter((t) => t.id !== id);
-  if (remaining.length === trades.length) {
-    return NextResponse.json({ error: "Not found" }, { status: 404 });
+  const outcome = await updateTrades((trades) => {
+    const remaining = trades.filter((item) => item.id !== id);
+    if (remaining.length === trades.length) {
+      return { ok: false, status: 404, body: { error: "Not found" } };
+    }
+    return { ok: true, value: remaining };
+  });
+  if (!outcome.ok) {
+    return NextResponse.json(outcome.body, { status: outcome.status });
   }
-  await saveTrades(remaining);
   return NextResponse.json({ ok: true });
 }

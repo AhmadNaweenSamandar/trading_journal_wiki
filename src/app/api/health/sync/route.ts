@@ -1,6 +1,6 @@
 import { NextResponse } from "next/server";
 
-import { getBiometrics, saveBiometrics } from "@/lib/db";
+import { updateBiometrics } from "@/lib/db";
 import { normalizeBiometrics } from "@/lib/health";
 import {
   ProviderNotConnectedError,
@@ -33,20 +33,24 @@ export async function POST(request: Request) {
       return NextResponse.json({ errors }, { status: 502 });
     }
 
-    const records = await getBiometrics();
     const now = new Date().toISOString();
-    const index = records.findIndex((record) => record.date === draft.date);
-    const record: Biometrics = {
-      ...draft,
-      id: draft.date,
-      createdAt: index === -1 ? now : records[index].createdAt,
-      updatedAt: now,
-    };
-
-    if (index === -1) records.push(record);
-    else records[index] = record;
-
-    await saveBiometrics(records);
+    let record!: Biometrics;
+    const outcome = await updateBiometrics((records) => {
+      const index = records.findIndex((item) => item.date === draft.date);
+      record = {
+        ...draft,
+        id: draft.date,
+        createdAt: index === -1 ? now : records[index].createdAt,
+        updatedAt: now,
+      };
+      const next = records.slice();
+      if (index === -1) next.push(record);
+      else next[index] = record;
+      return { ok: true, value: next };
+    });
+    if (!outcome.ok) {
+      return NextResponse.json(outcome.body, { status: outcome.status });
+    }
     return NextResponse.json(record);
   } catch (error) {
     if (error instanceof ProviderNotConnectedError) {

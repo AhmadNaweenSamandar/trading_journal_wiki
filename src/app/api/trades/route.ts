@@ -1,6 +1,6 @@
 import { NextResponse } from "next/server";
 
-import { getSettings, getTrades, nextSeq, saveTrades } from "@/lib/db";
+import { getSettings, getTrades, nextSeq, updateTrades } from "@/lib/db";
 import { normalizeTrade } from "@/lib/validate";
 import type { Trade } from "@/lib/types";
 
@@ -10,48 +10,58 @@ export async function GET() {
 
 /** Clears the whole journal. Guarded by a confirmation in the settings UI. */
 export async function DELETE() {
-  await saveTrades([]);
+  const outcome = await updateTrades(() => ({ ok: true, value: [] }));
+  if (!outcome.ok) {
+    return NextResponse.json(outcome.body, { status: outcome.status });
+  }
   return NextResponse.json({ ok: true });
 }
 
 export async function POST(request: Request) {
   const settings = await getSettings();
   const payload = await request.json();
-  const trades = await getTrades();
   const now = new Date().toISOString();
 
   // A bulk payload comes from the spreadsheet importer.
   if (Array.isArray(payload)) {
-    const created: Trade[] = [];
-    const errors: string[] = [];
-    let seq = nextSeq(trades);
+    let created: Trade[] = [];
+    let errors: string[] = [];
+    const outcome = await updateTrades((trades) => {
+      created = [];
+      errors = [];
+      let seq = nextSeq(trades);
 
-    payload.forEach((entry, index) => {
-      const { draft, errors: rowErrors } = normalizeTrade(entry, settings, {
-        imported: true,
+      payload.forEach((entry, index) => {
+        const { draft, errors: rowErrors } = normalizeTrade(entry, settings, {
+          imported: true,
+        });
+        if (rowErrors.length > 0) {
+          errors.push(`Row ${index + 1}: ${rowErrors.join(" ")}`);
+          return;
+        }
+        created.push({
+          ...draft,
+          id: String(seq),
+          seq,
+          createdAt: now,
+          updatedAt: now,
+        });
+        seq += 1;
       });
-      if (rowErrors.length > 0) {
-        errors.push(`Row ${index + 1}: ${rowErrors.join(" ")}`);
-        return;
+
+      if (created.length === 0) {
+        return {
+          ok: false,
+          status: 400,
+          body: { errors: errors.length ? errors : ["Nothing to import."] },
+        };
       }
-      created.push({
-        ...draft,
-        id: String(seq),
-        seq,
-        createdAt: now,
-        updatedAt: now,
-      });
-      seq += 1;
+      return { ok: true, value: [...trades, ...created] };
     });
 
-    if (created.length === 0) {
-      return NextResponse.json(
-        { errors: errors.length ? errors : ["Nothing to import."] },
-        { status: 400 },
-      );
+    if (!outcome.ok) {
+      return NextResponse.json(outcome.body, { status: outcome.status });
     }
-
-    await saveTrades([...trades, ...created]);
     return NextResponse.json(
       { imported: created.length, skipped: errors.length, errors },
       { status: 201 },
@@ -63,15 +73,21 @@ export async function POST(request: Request) {
     return NextResponse.json({ errors }, { status: 400 });
   }
 
-  const seq = nextSeq(trades);
-  const trade: Trade = {
-    ...draft,
-    id: String(seq),
-    seq,
-    createdAt: now,
-    updatedAt: now,
-  };
-  await saveTrades([...trades, trade]);
+  let trade!: Trade;
+  const outcome = await updateTrades((trades) => {
+    const seq = nextSeq(trades);
+    trade = {
+      ...draft,
+      id: String(seq),
+      seq,
+      createdAt: now,
+      updatedAt: now,
+    };
+    return { ok: true, value: [...trades, trade] };
+  });
+  if (!outcome.ok) {
+    return NextResponse.json(outcome.body, { status: outcome.status });
+  }
 
   return NextResponse.json(trade, { status: 201 });
 }

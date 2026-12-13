@@ -1,6 +1,6 @@
 import { NextResponse } from "next/server";
 
-import { getPremarket, getPremarkets, savePremarkets } from "@/lib/db";
+import { getPremarket, updatePremarkets } from "@/lib/db";
 
 export async function GET(
   _request: Request,
@@ -19,13 +19,15 @@ export async function DELETE(
   { params }: { params: Promise<{ date: string }> },
 ) {
   const { date } = await params;
-  const records = await getPremarkets();
-  const remaining = records.filter((record) => record.date !== date);
-
-  if (remaining.length === records.length) {
-    return NextResponse.json({ error: "Not found" }, { status: 404 });
+  const outcome = await updatePremarkets((records) => {
+    const remaining = records.filter((record) => record.date !== date);
+    if (remaining.length === records.length) {
+      return { ok: false, status: 404, body: { error: "Not found" } };
+    }
+    return { ok: true, value: remaining };
+  });
+  if (!outcome.ok) {
+    return NextResponse.json(outcome.body, { status: outcome.status });
   }
-
-  await savePremarkets(remaining);
   return NextResponse.json({ ok: true });
 }
